@@ -1,0 +1,786 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Letras de Louvor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Ferramenta para igrejas: cole a letra de um louvor, escolha um fundo em vídeo ou imagem, fontes e animações, e ela gera um vídeo MP4 para cada verso, pronto para projetar. Baixa tudo em ZIP ou verso por verso. Parecido com um gerador de lyric video ou letras para telão.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fraunces:ital,wght@1,600&display=swap">
+<style>
+/* Conceito: mesa de controle escura (cabine de projeção) à esquerda, palco 16:9 e lista de versos à direita. Acento brasa, vindo do fundo de exemplo. */
+:root{
+  --bg:#f6f3f0; --surface:#ffffff; --surface2:#efe9e4; --fg:#211a17; --muted:#6f625b; --line:#ddd4cd;
+  --accent:#d3440c; --accent-fg:#ffffff; --good:#1f7a4a; --bad:#b3261e; --stage:#120808;
+  --font-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-brand:"Fraunces",Georgia,serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#140e0d; --surface:#1f1716; --surface2:#2a201e; --fg:#f4ece8; --muted:#aa9a92; --line:#3a2d2a;
+  --accent:#ff7a3d; --accent-fg:#1a0c06; --good:#5fd08e; --bad:#ff8a80; --stage:#0a0505; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#140e0d; --surface:#1f1716; --surface2:#2a201e; --fg:#f4ece8; --muted:#aa9a92; --line:#3a2d2a;
+  --accent:#ff7a3d; --accent-fg:#1a0c06; --good:#5fd08e; --bad:#ff8a80; --stage:#0a0505; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;line-height:1.45;
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-family:var(--font-brand);font-style:italic;font-weight:600;font-size:30px;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:2px 0 18px;max-width:62ch}
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.stage{grid-area:stage}.steps{grid-area:steps}.verses{grid-area:verses}
+.layout{grid-template-areas:"stage" "steps" "verses"}
+@media (min-width:1000px){
+  .layout{grid-template-columns:minmax(0,400px) minmax(0,1fr);grid-template-areas:"steps stage" "steps verses";grid-template-rows:auto 1fr;align-items:start}
+  .stage{position:sticky;top:12px;z-index:5}
+}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 14px 16px}
+.steps{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card h2{font-size:13px;margin:0 0 10px;letter-spacing:.06em;text-transform:uppercase;display:flex;gap:8px;align-items:center}
+.card h2 .n{background:var(--accent);color:var(--accent-fg);border-radius:50%;width:20px;height:20px;display:inline-grid;place-items:center;font-size:11px;letter-spacing:0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:10px}
+.row>*{flex:1 1 110px;min-width:0}
+input[type=text],input[type=number],select,textarea{width:100%;background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit}
+textarea{resize:vertical;line-height:1.4}
+input[type=color]{width:100%;height:34px;border:1px solid var(--line);border-radius:7px;background:var(--surface2);padding:2px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:7px 12px;font:inherit;font-weight:500;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.hint{color:var(--muted);font-size:12px;margin:8px 0 0}
+.fname{font-size:12px;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
+.style-box{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px}
+.style-box>b{font-size:12px}
+.style-box .sample{margin-top:8px;font-size:22px;line-height:1.2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--fg)}
+.canvaswrap{background:var(--stage);border-radius:10px;overflow:hidden;aspect-ratio:16/9;border:1px solid var(--line)}
+canvas#pv{display:block;width:100%;height:100%}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:8px}
+.ctl input[type=range]{flex:1;min-width:0}
+.ctl .time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px;min-width:84px;text-align:right}
+.vhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.vhead h2{margin:0}
+.verse{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px 12px;margin-bottom:10px}
+.verse.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.verse header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.verse header label{display:flex;gap:8px;align-items:center;font-weight:600}
+.verse header .vtitle{flex:1;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.tools .lbl{font-size:12px;color:var(--muted)}
+.tools .sep{flex:1}
+.verse details{margin-top:8px}
+.verse summary{cursor:pointer;color:var(--muted);font-size:12px}
+.verse footer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
+.status{font-size:12px;color:var(--muted)}
+.status.ok{color:var(--good)}.status.err{color:var(--bad)}
+.bar{height:8px;background:var(--surface2);border-radius:5px;overflow:hidden;margin-top:10px}
+.bar>i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.msg{margin-top:8px;font-size:12px;color:var(--muted);min-height:18px}
+.msg.err{color:var(--bad)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head><body>
+<div class="wrap">
+  <h1>Letras de Louvor</h1>
+  <p class="sub">Escolha o fundo, cole a letra e baixe um vídeo MP4 para cada verso, com animação de entrada e saída, pronto para o telão.</p>
+
+  <div class="layout">
+    <!-- PALCO -->
+    <section class="stage" aria-label="Pré-visualização">
+      <div class="canvaswrap"><canvas id="pv" width="960" height="540"></canvas></div>
+      <div class="ctl">
+        <button class="btn sm" id="prev" title="Verso anterior" aria-label="Verso anterior">◀</button>
+        <button class="btn sm" id="play" aria-label="Pausar">❚❚</button>
+        <button class="btn sm" id="next" title="Próximo verso" aria-label="Próximo verso">▶</button>
+        <input type="range" id="scrub" min="0" max="100" value="0" aria-label="Linha do tempo">
+        <span class="time" id="time">0.0 / 0.0 s</span>
+      </div>
+    </section>
+
+    <!-- PASSOS -->
+    <div class="steps">
+      <section class="card">
+        <h2><span class="n">1</span>Fundo</h2>
+        <input type="file" id="bgfile" accept="video/*,image/*" hidden>
+        <div class="chips">
+          <button class="btn primary" id="bgbtn">Enviar vídeo ou imagem</button>
+          <button class="btn sm" data-preset="brasas">Brasas</button>
+          <button class="btn sm" data-preset="noite">Noite</button>
+          <button class="btn sm" data-preset="preto">Preto</button>
+        </div>
+        <div class="fname" id="bgname">Fundo atual: Brasas (animado, já incluso)</div>
+        <label class="f" style="margin-top:12px">Escurecer o fundo para facilitar a leitura: <span id="dimv">25%</span>
+          <input type="range" id="dim" min="0" max="85" value="25"></label>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">2</span>Letra</h2>
+        <textarea id="raw" rows="9" spellcheck="false" placeholder="Cole aqui a letra. Deixe uma linha em branco entre os versos."></textarea>
+        <div class="row">
+          <label class="f">Separar versos
+            <select id="splitmode"><option value="blank">Por linha em branco</option><option value="n">A cada N linhas</option></select></label>
+          <label class="f" id="nwrap" hidden>Linhas por verso<input type="number" id="nlines" min="1" max="8" value="2"></label>
+        </div>
+        <div class="row"><button class="btn primary" id="split">Separar em versos</button></div>
+        <p class="hint">Os versos são criados sozinhos enquanto você digita ou cola: cada linha em branco começa um novo verso. O botão acima recria todos do zero, apagando ajustes feitos na lista.</p>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">3</span>Fontes e texto</h2>
+        <div id="styles"></div>
+        <div class="row">
+          <input type="file" id="fontfile" accept=".ttf,.otf,.woff,.woff2" hidden>
+          <button class="btn" id="fontbtn">Importar fonte (.ttf, .otf, .woff)</button>
+        </div>
+        <div class="row">
+          <label class="f">Qual fonte em cada linha
+            <select id="linemode">
+              <option value="all1">Todas as linhas na Fonte 1</option>
+              <option value="first1">1ª linha Fonte 1, demais Fonte 2</option>
+              <option value="alt">Alternar Fonte 1 e 2</option>
+            </select></label>
+        </div>
+        <p class="hint">Para misturar fontes no mesmo verso: selecione o trecho no verso e clique em Fonte 1, 2 ou 3. Funciona numa linha inteira ou numa palavra só.</p>
+        <div class="row">
+          <label class="f">Alinhamento<select id="align"><option value="center">Centro</option><option value="left">Esquerda</option><option value="right">Direita</option></select></label>
+          <label class="f">Posição<select id="valign"><option value="center">Meio</option><option value="top">Topo</option><option value="bottom">Base</option></select></label>
+        </div>
+        <div class="row">
+          <label class="f">Espaço entre linhas<input type="range" id="gap" min="0.9" max="1.8" step="0.05" value="1.2"></label>
+          <label class="f">Largura do texto<input type="range" id="maxw" min="0.4" max="0.95" step="0.01" value="0.86"></label>
+        </div>
+        <div class="row">
+          <label class="f">Sombra<input type="range" id="shadow" min="0" max="1" step="0.05" value="0.6"></label>
+          <label class="f">Contorno<input type="range" id="outline" min="0" max="10" step="0.5" value="0"></label>
+          <label class="f">Cor do contorno<input type="color" id="outcolor" value="#000000"></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">4</span>Animação e tempo</h2>
+        <div class="row">
+          <label class="f">Entrada<select id="animin"></select></label>
+          <label class="f">Saída<select id="animout"></select></label>
+        </div>
+        <div class="row">
+          <label class="f">Entrada (s)<input type="number" id="ind" min="0.2" max="6" step="0.1" value="1.6"></label>
+          <label class="f">Texto parado (s)<input type="number" id="hold" min="0.5" max="30" step="0.5" value="3"></label>
+          <label class="f">Saída (s)<input type="number" id="outd" min="0.2" max="6" step="0.1" value="1.2"></label>
+        </div>
+        <p class="hint">Cada verso pode ter animação e tempo próprios, na lista de versos.</p>
+      </section>
+
+      <section class="card">
+        <h2><span class="n">5</span>Exportar</h2>
+        <div class="row">
+          <label class="f">Resolução<select id="res"><option value="1080">1920 × 1080 (Full HD, mais lento)</option><option value="720">1280 × 720 (HD, recomendado)</option><option value="480">854 × 480 (rascunho, bem rápido)</option></select></label>
+          <label class="f">Quadros por segundo<select id="fps"><option value="30">30</option><option value="60">60 (mais lento)</option></select></label>
+          <label class="f">Qualidade<select id="qual"><option value="alta">Alta (arquivos maiores)</option><option value="media">Média</option><option value="baixa">Rápida (arquivos menores)</option></select></label>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="genzip">Gerar e baixar ZIP dos versos marcados</button>
+          <button class="btn" id="cancel" hidden>Cancelar</button>
+        </div>
+        <div class="bar" id="bar" hidden><i></i></div>
+        <div class="msg" id="msg"></div>
+        <p class="hint">Os vídeos são feitos no seu aparelho, sem enviar nada para a internet. Deixe esta aba aberta durante a geração. O primeiro verso demora mais; com fundo em vídeo, os seguintes saem bem mais rápido. Para a projeção, 720p costuma bastar; use 1080p quando quiser o máximo de nitidez.</p>
+      </section>
+    </div>
+
+    <!-- VERSOS -->
+    <section class="verses" aria-label="Versos">
+      <div class="vhead">
+        <h2 style="font-size:13px;letter-spacing:.06em;text-transform:uppercase">Versos (<span id="vcount">0</span>)</h2>
+        <div class="chips">
+          <button class="btn sm" id="selall">Marcar todos</button>
+          <button class="btn sm" id="selnone">Desmarcar todos</button>
+          <button class="btn sm" id="addv">+ Novo verso</button>
+        </div>
+      </div>
+      <div id="vlist"></div>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script>
+(function(){
+'use strict';
+const DW=1920, DH=1080;
+const $=s=>document.querySelector(s);
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- Fontes ---------- */
+const GOOGLE_FONTS=['Almendra','Caveat','Delius Swash Caps','Itim','Dancing Script','Great Vibes','Satisfy','Sacramento','Parisienne','Pacifico','Lobster','Tangerine','Allura','Kaushan Script','Yellowtail','Amatic SC','Cinzel','Cinzel Decorative','Cormorant Garamond','EB Garamond','Playfair Display','Merriweather','Lora','Philosopher','Alegreya','Marcellus','Spectral','Crimson Text','Libre Baskerville','Abril Fatface','Poppins','Montserrat','Roboto','Open Sans','Lato','Raleway','Nunito','Quicksand','Josefin Sans','Rubik','Oswald','Anton','Bebas Neue','Barlow Condensed'];
+const FONTS=GOOGLE_FONTS.slice();
+GOOGLE_FONTS.forEach(f=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+'&display=swap';document.head.appendChild(l);});
+
+/* ---------- Estado ---------- */
+let uid=1;
+const state={
+  bg:{kind:'preset',preset:'brasas',name:'Brasas (animado, já incluso)',url:null,el:null,dur:0},
+  dim:25,
+  styles:[
+    {font:'Almendra',size:128,color:'#ffffff',bold:false,italic:false},
+    {font:'Almendra',size:84,color:'#ffffff',bold:false,italic:false},
+    {font:'Dancing Script',size:110,color:'#ffd9a0',bold:false,italic:false}],
+  lineMode:'first1',
+  layout:{align:'center',valign:'center',gap:1.2,maxW:0.86,shadow:0.6,outline:0,outColor:'#000000'},
+  anim:{in:'giro',out:'giro',inD:1.6,hold:3,outD:1.2},
+  exp:{res:720,fps:30,q:'media'},
+  verses:[],sel:null,layoutVer:0,busy:false,cancel:false
+};
+function newVerse(text){return {id:'v'+(uid++),text:text||'',selected:true,hold:null,in:null,out:null,blob:null,key:null,status:''};}
+
+/* ---------- Efeitos ---------- */
+const easeOutCubic=x=>1-Math.pow(1-x,3), easeInCubic=x=>x*x*x;
+const C1=1.70158,C3=C1+1;
+const easeOutBack=x=>1+C3*Math.pow(x-1,3)+C1*Math.pow(x-1,2), easeInBack=x=>C3*x*x*x-C1*x*x;
+const EASE={out:[easeOutCubic,easeInCubic],linear:[x=>x,x=>x],back:[easeOutBack,easeInBack]};
+const FX={
+  none:{label:'Nenhuma',unit:'all',S:0,ease:'linear',fn:()=>({})},
+  giro:{label:'Letras girando (estilo do exemplo)',unit:'char',S:.75,ease:'out',fn:(h,u,o)=>({a:1-h,r:(o?1:-1)*h*1.1,x:o?h*220:-h*40,y:o?-h*40:h*30,sx:1-h*.3,sy:1-h*.3,b:h*3})},
+  maquina:{label:'Máquina de escrever',unit:'char',S:.92,ease:'linear',fn:(h)=>({a:h>.5?0:1})},
+  fade:{label:'Aparecer suave (fade)',unit:'all',S:0,ease:'out',fn:(h)=>({a:1-h})},
+  subir:{label:'Linhas subindo',unit:'row',S:.5,ease:'out',fn:(h,u,o)=>({a:1-h,y:(o?-1:1)*h*60})},
+  descer:{label:'Linhas descendo',unit:'row',S:.5,ease:'out',fn:(h,u,o)=>({a:1-h,y:(o?1:-1)*h*60})},
+  zoompeq:{label:'Zoom (vindo de pequeno)',unit:'all',S:0,ease:'out',fn:(h)=>({a:1-h,sx:1-h*.6,sy:1-h*.6})},
+  zoomgr:{label:'Zoom (vindo de grande)',unit:'all',S:0,ease:'out',fn:(h)=>({a:1-h,sx:1+h*.8,sy:1+h*.8})},
+  desfoque:{label:'Desfocar',unit:'all',S:0,ease:'out',fn:(h)=>({a:1-h,b:h*30})},
+  palavras:{label:'Palavra por palavra',unit:'word',S:.7,ease:'out',fn:(h,u,o)=>({a:1-h,y:(o?-1:1)*h*36})},
+  chuva:{label:'Letras caindo',unit:'char',S:.65,ease:'out',fn:(h,u,o)=>({a:1-h,y:o?h*240:-h*150})},
+  onda:{label:'Letras em onda',unit:'char',S:.6,ease:'out',fn:(h,u,o)=>({a:1-h,y:(o?-1:1)*h*80,r:(o?-1:1)*h*.25})},
+  esq:{label:'Deslizar pela esquerda',unit:'row',S:.35,ease:'out',fn:(h)=>({a:1-h,x:-h*460})},
+  dir:{label:'Deslizar pela direita',unit:'row',S:.35,ease:'out',fn:(h)=>({a:1-h,x:h*460})},
+  abrir:{label:'Letras se abrindo',unit:'char',S:0,ease:'out',fn:(h,u)=>({a:1-h,x:u.dx*h*.7})},
+  pop:{label:'Pop elástico',unit:'char',S:.6,ease:'back',fn:(h)=>({a:clamp((1-h)*4),sx:1-h,sy:1-h})},
+  dissolver:{label:'Dissolver',unit:'char',S:.85,random:true,ease:'out',fn:(h)=>({a:1-h,b:h*8,y:-h*18})},
+  virar:{label:'Virar palavras',unit:'word',S:.5,ease:'out',fn:(h)=>({a:1-h,sy:Math.max(.001,1-h)})}
+};
+const FX_KEYS=Object.keys(FX), RANDOM_KEYS=FX_KEYS.filter(k=>k!=='none');
+function fxOptions(sel,extra){
+  sel.innerHTML='';
+  if(extra){const o=document.createElement('option');o.value='';o.textContent=extra;sel.appendChild(o);}
+  FX_KEYS.forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=FX[k].label;sel.appendChild(o);});
+  const r=document.createElement('option');r.value='aleatorio';r.textContent='Aleatória (muda a cada verso)';sel.appendChild(r);
+}
+function resolveFx(key,v,salt){
+  if(key==='aleatorio'){const i=Math.max(0,state.verses.indexOf(v));return FX[RANDOM_KEYS[(i*5+salt)%RANDOM_KEYS.length]];}
+  return FX[key]||FX.none;
+}
+function timeline(v){
+  const a=state.anim, fxIn=resolveFx(v.in||a.in,v,1), fxOut=resolveFx(v.out||a.out,v,3);
+  const tin=fxIn===FX.none?0:a.inD, tout=fxOut===FX.none?0:a.outD, hold=(v.hold==null?a.hold:v.hold);
+  return {fxIn,fxOut,tin,tout,hold,total:tin+hold+tout};
+}
+
+/* ---------- Layout do texto ---------- */
+const mctx=document.createElement('canvas').getContext('2d');
+const fontStr=i=>{const s=state.styles[i];return (s.italic?'italic ':'')+(s.bold?'bold ':'')+s.size+'px "'+s.font+'", sans-serif';};
+const baseStyle=li=>state.lineMode==='first1'?(li===0?0:1):state.lineMode==='alt'?li%2:0;
+const hash=i=>{const x=Math.sin(i*12.9898+7.1)*43758.5453;return x-Math.floor(x);};
+function parseLine(line,base){
+  const parts=line.split(/(\[[123]\]|\[\/\])/);let cur=base;const segs=[];
+  for(const p of parts){const m=p.match(/^\[([123])\]$/);if(m)cur=+m[1]-1;else if(p==='[/]')cur=base;else if(p)segs.push({st:cur,text:p});}
+  return segs;
+}
+function layoutVerse(v){
+  const L=state.layout, maxW=DW*L.maxW, rows=[];
+  v.text.split('\n').map(s=>s.trim()).filter(Boolean).forEach((line,li)=>{
+    const segs=parseLine(line,baseStyle(li)), pieces=[];let pend=false;
+    for(const sg of segs)for(const tk of sg.text.split(/(\s+)/)){
+      if(!tk)continue; if(/^\s+$/.test(tk)){pend=true;continue;}
+      pieces.push({text:tk,st:sg.st,space:pend&&pieces.length>0});pend=false;
+    }
+    let row=null;
+    for(const pc of pieces){
+      mctx.font=fontStr(pc.st);pc.w=mctx.measureText(pc.text).width;
+      const sw=pc.space?mctx.measureText(' ').width:0;
+      if(!row||(row.w+sw+pc.w>maxW&&row.pieces.length)){row={pieces:[],w:0,h:0};rows.push(row);pc.x=0;row.w=pc.w;}
+      else{pc.x=row.w+sw;row.w=pc.x+pc.w;}
+      row.pieces.push(pc);row.h=Math.max(row.h,state.styles[pc.st].size*L.gap);
+    }
+  });
+  const H=rows.reduce((a,r)=>a+r.h,0), pad=110;
+  let top=L.valign==='top'?pad:L.valign==='bottom'?DH-pad-H:(DH-H)/2;
+  const top0=top, glyphs=[], words=[];let minX=1e9,maxX=-1e9,nc=0,nw=0;
+  rows.forEach((r,ri)=>{
+    const rx=L.align==='left'?(DW-maxW)/2:L.align==='right'?(DW+maxW)/2-r.w:(DW-r.w)/2;
+    r.cx=rx+r.w/2;r.cy=top+r.h/2;top+=r.h;minX=Math.min(minX,rx);maxX=Math.max(maxX,rx+r.w);
+    r.pieces.forEach(pc=>{
+      const px=rx+pc.x, wi=nw++, s=state.styles[pc.st], chars=Array.from(pc.text);
+      mctx.font=fontStr(pc.st);
+      chars.forEach((ch,k)=>{
+        const x=px+mctx.measureText(chars.slice(0,k).join('')).width, w=mctx.measureText(ch).width;
+        glyphs.push({ch,x,y:r.cy,w,font:fontStr(pc.st),color:s.color,ci:nc++,wi,ri,gcx:x+w/2,pcx:px+pc.w/2,rcx:r.cx,rcy:r.cy});
+      });
+    });
+  });
+  const cx=(minX+maxX)/2, cy=top0+H/2;
+  glyphs.forEach(g=>{
+    g.u={char:{i:g.ci,n:nc,cx:g.gcx,cy:g.y,rnd:hash(g.ci)},word:{i:g.wi,n:nw,cx:g.pcx,cy:g.y,rnd:hash(g.wi+99)},
+         row:{i:g.ri,n:rows.length,cx:g.rcx,cy:g.rcy,rnd:hash(g.ri+7)},all:{i:0,n:1,cx,cy,rnd:0}};
+  });
+  return {glyphs,cx,cy};
+}
+function getLayout(v){
+  const key=v.text+'|'+JSON.stringify([state.styles,state.lineMode,state.layout.align,state.layout.valign,state.layout.gap,state.layout.maxW])+state.layoutVer;
+  if(v._lk!==key){v._lay=layoutVerse(v);v._lk=key;}
+  return v._lay;
+}
+
+/* ---------- Fundos ---------- */
+function rnd(i,s){return hash(i*7.31+s*3.17);}
+function drawPreset(ctx,t){
+  const p=state.bg.preset;
+  if(p==='preto'){ctx.fillStyle='#050505';ctx.fillRect(0,0,DW,DH);return;}
+  const warm=p==='brasas';
+  const g=ctx.createLinearGradient(0,0,0,DH);
+  if(warm){g.addColorStop(0,'#1a0505');g.addColorStop(.6,'#2a0808');g.addColorStop(1,'#4a0d06');}
+  else{g.addColorStop(0,'#050b1e');g.addColorStop(.7,'#0a1a3c');g.addColorStop(1,'#14305f');}
+  ctx.fillStyle=g;ctx.fillRect(0,0,DW,DH);
+  const glow=ctx.createRadialGradient(DW/2,DH*1.05,40,DW/2,DH*1.05,DW*.55);
+  const gs=.75+.25*Math.sin(t*1.3);
+  glow.addColorStop(0,warm?`rgba(255,80,20,${.75*gs})`:`rgba(80,150,255,${.55*gs})`);glow.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,DW,DH);
+  for(let i=0;i<5;i++){
+    const x=((rnd(i,1)*DW+t*(14+i*5))%(DW+600))-300, y=DH*(.45+rnd(i,2)*.5), r=300+rnd(i,3)*260;
+    const f=ctx.createRadialGradient(x,y,0,x,y,r);
+    f.addColorStop(0,warm?'rgba(120,20,10,.22)':'rgba(40,80,170,.2)');f.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=f;ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  for(let i=0;i<110;i++){
+    const sp=.02+rnd(i,4)*.05, ph=rnd(i,5), life=(t*sp+ph)%1;
+    const x=rnd(i,6)*DW+Math.sin(t*.6+i)*26, y=warm?DH*(1.02-life*1.05):rnd(i,7)*DH;
+    const tw=warm?(1-life):(.35+.65*Math.abs(Math.sin(t*.8+i)));
+    const s=(warm?1.2:.9)+rnd(i,8)*2.4;
+    ctx.fillStyle=warm?`rgba(255,${150+Math.floor(rnd(i,9)*80)},60,${.8*tw})`:`rgba(210,225,255,${.7*tw})`;
+    ctx.beginPath();ctx.arc(x,y,s,0,6.283);ctx.fill();
+  }
+}
+function drawCover(ctx,src,sw,sh){
+  if(!sw||!sh)return;const k=Math.max(DW/sw,DH/sh),dw=sw*k,dh=sh*k;
+  ctx.drawImage(src,(DW-dw)/2,(DH-dh)/2,dw,dh);
+}
+function drawBg(ctx,t,vid){
+  const b=state.bg;
+  if(b.kind==='video'&&vid&&vid.readyState>=2){drawCover(ctx,vid,vid.videoWidth,vid.videoHeight);}
+  else if(b.kind==='image'&&b.el){drawCover(ctx,b.el,b.el.naturalWidth,b.el.naturalHeight);}
+  else if(b.kind==='preset'){drawPreset(ctx,t);}
+  else{ctx.fillStyle='#000';ctx.fillRect(0,0,DW,DH);}
+  if(state.dim>0){ctx.fillStyle=`rgba(0,0,0,${state.dim/100})`;ctx.fillRect(0,0,DW,DH);}
+}
+
+/* ---------- Desenho do quadro ---------- */
+function drawText(ctx,v,t,sc){
+  const Lo=getLayout(v), tl=timeline(v), L=state.layout;
+  const phase=t<tl.tin?'in':t<tl.tin+tl.hold?'rest':tl.tout>0?'out':'rest';
+  const p=phase==='in'?t/tl.tin:phase==='out'?clamp((t-tl.tin-tl.hold)/tl.tout):0;
+  const fx=phase==='in'?tl.fxIn:tl.fxOut, o=phase==='out';
+  const hasFilter='filter' in ctx;
+  ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineJoin='round';
+  for(const g of Lo.glyphs){
+    ctx.save();
+    if(phase!=='rest'){
+      const u=g.u[fx.unit], S=fx.S;
+      const start=(u.n>1?(fx.random?u.rnd:u.i/(u.n-1)):0)*S, raw=clamp((p-start)/(1-S));
+      const E=EASE[fx.ease], h=o?E[1](raw):1-E[0](raw);
+      const T=Object.assign({a:1,x:0,y:0,sx:1,sy:1,r:0,b:0},fx.fn(h,{dx:u.cx-Lo.cx,dy:u.cy-Lo.cy},o));
+      if(T.a<=0.003){ctx.restore();continue;}
+      ctx.globalAlpha=clamp(T.a);
+      ctx.translate(u.cx+T.x,u.cy+T.y);ctx.rotate(T.r);ctx.scale(T.sx,T.sy);ctx.translate(-u.cx,-u.cy);
+      if(T.b>.4&&hasFilter)ctx.filter='blur('+(T.b*sc).toFixed(1)+'px)';
+    }
+    ctx.font=g.font;
+    if(L.shadow>0){ctx.shadowColor='rgba(0,0,0,'+(.85*L.shadow)+')';ctx.shadowBlur=18*L.shadow*sc;ctx.shadowOffsetY=3*sc;}
+    if(L.outline>0){ctx.lineWidth=L.outline*2;ctx.strokeStyle=L.outColor;ctx.strokeText(g.ch,g.x,g.y);}
+    ctx.fillStyle=g.color;ctx.fillText(g.ch,g.x,g.y);
+    ctx.restore();
+  }
+}
+function drawFrame(ctx,W,t,v,vid,bgImg){
+  const sc=W/DW;
+  if(bgImg){ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(bgImg,0,0);}
+  ctx.setTransform(sc,0,0,sc,0,0);
+  if(!bgImg)drawBg(ctx,t,vid);
+  if(v)drawText(ctx,v,t,sc);
+  ctx.setTransform(1,0,0,1,0,0);
+}
+
+/* ---------- Fontes: carregar antes de desenhar ---------- */
+async function ensureFonts(v){
+  const used=new Set();
+  const lines=v?v.text:'';
+  state.styles.forEach((s,i)=>{if(i===0||i===1||lines.includes('['+(i+1)+']'))used.add(s.font);});
+  await Promise.all([...used].map(f=>document.fonts.load('40px "'+f+'"','Aa Áé').catch(()=>null)));
+  state.layoutVer++;
+}
+
+/* ---------- Prévia ---------- */
+const pv=$('#pv'), pctx=pv.getContext('2d');
+const pvid=document.createElement('video');pvid.muted=true;pvid.loop=true;pvid.playsInline=true;
+const P={playing:true,t:0,last:performance.now()};
+const curVerse=()=>state.verses.find(v=>v.id===state.sel)||state.verses[0];
+function restartPreview(){P.t=0;if(state.bg.kind==='video'){try{pvid.currentTime=0;}catch(e){}}}
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt=Math.min(.1,(now-P.last)/1000);P.last=now;
+  if(state.busy&&((tick.n=(tick.n||0)+1)%8))return; /* prévia leve durante a exportação */
+  const v=curVerse();
+  if(!v){drawFrame(pctx,960,0,null,null);return;}
+  const total=timeline(v).total;
+  if(P.playing){P.t+=dt;if(P.t>total+.9)restartPreview();}
+  if(state.bg.kind==='video'){if(P.playing&&pvid.paused)pvid.play().catch(()=>{});if(!P.playing&&!pvid.paused)pvid.pause();}
+  drawFrame(pctx,960,P.t,v,pvid);
+  const sc=$('#scrub');sc.max=Math.round(total*100);if(document.activeElement!==sc||P.playing)sc.value=Math.round(clamp(P.t,0,total)*100);
+  $('#time').textContent=clamp(P.t,0,total).toFixed(1)+' / '+total.toFixed(1)+' s';
+}
+$('#play').onclick=()=>{P.playing=!P.playing;$('#play').textContent=P.playing?'❚❚':'▶';$('#play').setAttribute('aria-label',P.playing?'Pausar':'Reproduzir');if(P.playing&&P.t>=timeline(curVerse()).total)restartPreview();};
+$('#scrub').oninput=e=>{P.playing=false;$('#play').textContent='▶';P.t=e.target.value/100;if(state.bg.kind==='video'&&pvid.duration){try{pvid.currentTime=P.t%pvid.duration;}catch(_){}}};
+function stepVerse(d){const i=state.verses.indexOf(curVerse());const n=state.verses[clamp(i+d,0,state.verses.length-1)];if(n)selectVerse(n.id,true);}
+$('#prev').onclick=()=>stepVerse(-1);$('#next').onclick=()=>stepVerse(1);
+
+/* ---------- Persistência leve ---------- */
+function save(){
+  clearTimeout(save.t);save.t=setTimeout(()=>{try{
+    localStorage.setItem('letras-louvor-v1',JSON.stringify({raw:$('#raw').value,styles:state.styles,lineMode:state.lineMode,layout:state.layout,anim:state.anim,exp:state.exp,expv:2,dim:state.dim,
+      verses:state.verses.map(v=>({text:v.text,hold:v.hold,in:v.in,out:v.out}))}));}catch(e){}},400);
+}
+function load(){try{const j=JSON.parse(localStorage.getItem('letras-louvor-v1')||'null');if(!j)return false;
+  if(j.styles)state.styles=j.styles;if(j.lineMode)state.lineMode=j.lineMode;if(j.layout)Object.assign(state.layout,j.layout);
+  if(j.anim)Object.assign(state.anim,j.anim);if(j.exp&&j.expv===2)Object.assign(state.exp,j.exp);if(j.dim!=null)state.dim=j.dim;
+  $('#raw').value=j.raw||'';
+  if(j.verses&&j.verses.length)state.verses=j.verses.map(x=>Object.assign(newVerse(x.text),{hold:x.hold,in:x.in,out:x.out}));
+  return true;}catch(e){return false;}}
+
+/* ---------- UI: estilos de fonte ---------- */
+const stylesBox=$('#styles');
+function buildStyles(){
+  stylesBox.innerHTML='';
+  state.styles.forEach((s,i)=>{
+    const d=document.createElement('div');d.className='style-box';
+    d.innerHTML='<b>Fonte '+(i+1)+(i===0?' (padrão)':'')+'</b>'+
+      '<div class="row"><label class="f" style="flex:2 1 160px">Fonte<select class="sf"></select></label>'+
+      '<label class="f">Tamanho<input type="number" class="ss" min="20" max="320" step="2"></label>'+
+      '<label class="f">Cor<input type="color" class="sc"></label></div>'+
+      '<div class="row" style="margin-top:6px"><button class="btn sm sb">Negrito</button><button class="btn sm si">Itálico</button></div>'+
+      '<div class="sample">Louvado seja o Senhor</div>';
+    stylesBox.appendChild(d);
+    const sf=d.querySelector('.sf'),ss=d.querySelector('.ss'),sc=d.querySelector('.sc'),sb=d.querySelector('.sb'),si=d.querySelector('.si'),sm=d.querySelector('.sample');
+    const upd=()=>{sm.style.fontFamily='"'+s.font+'",sans-serif';sm.style.fontWeight=s.bold?700:400;sm.style.fontStyle=s.italic?'italic':'normal';
+      sm.style.color=s.color;sm.style.textShadow='0 0 0 transparent';sb.classList.toggle('on',s.bold);si.classList.toggle('on',s.italic);};
+    FONTS.forEach(f=>{const o=document.createElement('option');o.value=f;o.textContent=f;o.style.fontFamily='"'+f+'"';sf.appendChild(o);});
+    sf.value=s.font;ss.value=s.size;sc.value=s.color;upd();
+    const changed=async()=>{upd();await ensureFonts(curVerse());invalidate();save();};
+    sf.onchange=()=>{s.font=sf.value;changed();};
+    ss.oninput=()=>{s.size=clamp(+ss.value||s.size,20,320);state.layoutVer++;invalidate();save();};
+    sc.oninput=()=>{s.color=sc.value;upd();state.layoutVer++;invalidate();save();};
+    sb.onclick=()=>{s.bold=!s.bold;changed();};si.onclick=()=>{s.italic=!s.italic;changed();};
+  });
+}
+
+/* ---------- Versos ---------- */
+const vlist=$('#vlist');
+function firstLine(t){return (t.split('\n').map(s=>s.replace(/\[[123]\]|\[\/\]/g,'').trim()).find(Boolean))||'(vazio)';}
+function slug(t){return t.replace(/[^\p{L}\p{N} _.-]/gu,'').replace(/\s+/g,' ').trim().slice(0,40)||'verso';}
+function fileNameFor(v){const i=state.verses.indexOf(v)+1;return String(i).padStart(2,'0')+' - '+slug(firstLine(v.text))+'.mp4';}
+function keyFor(v){return JSON.stringify([v.text,v.hold,v.in,v.out,state.styles,state.lineMode,state.layout,state.anim,state.dim,state.exp,state.bg.name,state.bg.kind==='preset'?state.bg.preset:'']);}
+function invalidate(){state.verses.forEach(refreshStatus);}
+function refreshStatus(v){
+  const el=document.getElementById('st-'+v.id);if(!el)return;
+  if(v.busyMsg){el.textContent=v.busyMsg;el.className='status';return;}
+  if(v.blob&&v.key===keyFor(v)){el.textContent='Pronto · '+(v.blob.size/1048576).toFixed(1)+' MB';el.className='status ok';}
+  else if(v.err){el.textContent=v.err;el.className='status err';}
+  else{el.textContent=v.blob?'Alterado, será refeito':'Ainda não gerado';el.className='status';}
+}
+function renderVerses(){
+  vlist.innerHTML='';$('#vcount').textContent=state.verses.length;
+  if(!state.verses.length){vlist.innerHTML='<div class="card hint">Nenhum verso ainda. Cole a letra no passo 2 e clique em “Separar em versos”.</div>';return;}
+  state.verses.forEach((v,idx)=>{
+    const a=document.createElement('article');a.className='verse'+(v.id===state.sel?' active':'');a.dataset.id=v.id;a.id='v-'+v.id;
+    a.innerHTML='<header><label><input type="checkbox" class="vsel" aria-label="Incluir no ZIP"><span>Verso '+(idx+1)+'</span></label><span class="vtitle"></span><button class="btn sm" data-act="view">Ver</button></header>'+
+      '<textarea class="vtext" rows="3" spellcheck="false" aria-label="Texto do verso '+(idx+1)+'"></textarea>'+
+      '<div class="tools"><span class="lbl">Fonte na seleção:</span>'+
+      '<button class="btn sm" data-act="st0">1</button><button class="btn sm" data-act="st1">2</button><button class="btn sm" data-act="st2">3</button><button class="btn sm" data-act="stx" title="Remover marcações do trecho selecionado">Limpar</button>'+
+      '<span class="sep"></span>'+
+      '<button class="btn sm" data-act="split" title="Divide o verso na posição do cursor">Dividir no cursor</button>'+
+      '<button class="btn sm" data-act="join">Juntar com o próximo</button>'+
+      '<button class="btn sm" data-act="dup">Duplicar</button>'+
+      '<button class="btn sm" data-act="del">Excluir</button></div>'+
+      '<details><summary>Tempo e animação deste verso</summary><div class="row">'+
+      '<label class="f">Texto parado (s)<input type="number" class="vhold" min="0.5" max="30" step="0.5" placeholder="padrão"></label>'+
+      '<label class="f">Entrada<select class="vin"></select></label><label class="f">Saída<select class="vout"></select></label></div></details>'+
+      '<footer><span class="status" id="st-'+v.id+'"></span><button class="btn sm primary" data-act="dl">Baixar MP4</button></footer>';
+    vlist.appendChild(a);
+    a.querySelector('.vsel').checked=v.selected;
+    a.querySelector('.vtitle').textContent=firstLine(v.text);
+    const ta=a.querySelector('.vtext');ta.value=v.text;ta.rows=Math.max(2,v.text.split('\n').length+0);
+    a.querySelector('.vhold').value=v.hold==null?'':v.hold;
+    const vi=a.querySelector('.vin'),vo=a.querySelector('.vout');fxOptions(vi,'Padrão');fxOptions(vo,'Padrão');vi.value=v.in||'';vo.value=v.out||'';
+    refreshStatus(v);
+  });
+}
+function selectVerse(id,restart){
+  state.sel=id;document.querySelectorAll('.verse').forEach(e=>e.classList.toggle('active',e.dataset.id===id));
+  const v=curVerse();if(v)ensureFonts(v);if(restart){restartPreview();P.playing=true;$('#play').textContent='❚❚';}
+}
+function wrapSel(ta,n){
+  let s=ta.selectionStart,e=ta.selectionEnd,t=ta.value;
+  if(s===e){s=t.lastIndexOf('\n',s-1)+1;e=t.indexOf('\n',e);if(e<0)e=t.length;}
+  const clean=t.slice(s,e).replace(/\[[123]\]|\[\/\]/g,'');
+  const out=n==null?clean:clean.split('\n').map(l=>l.trim()?'['+n+']'+l+'[/]':l).join('\n');
+  ta.value=t.slice(0,s)+out+t.slice(e);ta.setSelectionRange(s,s+out.length);
+}
+vlist.addEventListener('focusin',e=>{const a=e.target.closest('.verse');if(a&&a.dataset.id!==state.sel)selectVerse(a.dataset.id,false);});
+vlist.addEventListener('input',e=>{
+  const a=e.target.closest('.verse');if(!a)return;const v=state.verses.find(x=>x.id===a.dataset.id);
+  if(e.target.classList.contains('vtext')){v.text=e.target.value;e.target.rows=Math.max(2,v.text.split('\n').length);a.querySelector('.vtitle').textContent=firstLine(v.text);ensureFonts(v);}
+  else if(e.target.classList.contains('vhold')){v.hold=e.target.value===''?null:clamp(+e.target.value,.5,30);}
+  else return;
+  refreshStatus(v);save();
+});
+vlist.addEventListener('change',e=>{
+  const a=e.target.closest('.verse');if(!a)return;const v=state.verses.find(x=>x.id===a.dataset.id);
+  if(e.target.classList.contains('vsel'))v.selected=e.target.checked;
+  else if(e.target.classList.contains('vin')){v.in=e.target.value||null;restartPreview();}
+  else if(e.target.classList.contains('vout')){v.out=e.target.value||null;restartPreview();}
+  else if(e.target.classList.contains('vhold'))restartPreview();
+  refreshStatus(v);save();
+});
+vlist.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.closest('.verse');const v=state.verses.find(x=>x.id===a.dataset.id);const i=state.verses.indexOf(v);
+  const act=b.dataset.act, ta=a.querySelector('.vtext');
+  if(act==='view'){selectVerse(v.id,true);return;}
+  if(act.startsWith('st')){const n=act==='stx'?null:+act.slice(2)+1;wrapSel(ta,n);v.text=ta.value;a.querySelector('.vtitle').textContent=firstLine(v.text);ensureFonts(v);selectVerse(v.id,false);refreshStatus(v);save();return;}
+  if(act==='split'){const pos=ta.selectionStart,before=ta.value.slice(0,pos).trim(),after=ta.value.slice(pos).trim();
+    if(!before||!after){setMsg('Coloque o cursor no meio do texto, entre duas linhas, para dividir.',true);return;}
+    v.text=before;state.verses.splice(i+1,0,newVerse(after));state.sel=v.id;}
+  else if(act==='join'){const n=state.verses[i+1];if(!n){setMsg('Este já é o último verso.',true);return;}v.text=(ta.value.trim()+'\n'+n.text.trim()).trim();state.verses.splice(i+1,1);}
+  else if(act==='dup'){const c=newVerse(v.text);c.hold=v.hold;c.in=v.in;c.out=v.out;state.verses.splice(i+1,0,c);}
+  else if(act==='del'){state.verses.splice(i,1);if(state.sel===v.id)state.sel=(state.verses[Math.max(0,i-1)]||{}).id||null;}
+  else if(act==='dl'){await exportOne(v);return;}
+  renderVerses();setMsg('');save();
+});
+$('#selall').onclick=()=>{state.verses.forEach(v=>v.selected=true);renderVerses();};
+$('#selnone').onclick=()=>{state.verses.forEach(v=>v.selected=false);renderVerses();};
+$('#addv').onclick=()=>{const v=newVerse('Novo verso');state.verses.push(v);state.sel=v.id;renderVerses();save();};
+
+/* ---------- Separar versos ---------- */
+$('#splitmode').onchange=e=>{$('#nwrap').hidden=e.target.value!=='n';};
+function blocksFromRaw(){
+  const raw=$('#raw').value.replace(/\r/g,'').trim();if(!raw)return [];let blocks;
+  if($('#splitmode').value==='blank')blocks=raw.split(/\n\s*\n+/);
+  else{const n=Math.max(1,+$('#nlines').value||2),ls=raw.split('\n').map(s=>s.trim()).filter(Boolean);blocks=[];for(let i=0;i<ls.length;i+=n)blocks.push(ls.slice(i,i+n).join('\n'));}
+  return blocks.map(b=>b.split('\n').map(s=>s.trim()).filter(Boolean).join('\n')).filter(Boolean);
+}
+/* hard=true: recria todos os versos. hard=false (automático): mantém as edições de versos cujo trecho da letra não mudou. */
+function syncFromRaw(hard){
+  const blocks=blocksFromRaw(), old=state.verses;
+  if(!blocks.length){if(hard)setMsg('Cole a letra primeiro.',true);return;}
+  state.verses=blocks.map((b,i)=>{
+    const o=old[i];
+    if(o&&!hard){if(o.src!==b){o.text=b;o.src=b;o.blob=null;}return o;}
+    const n=newVerse(b);n.src=b;return n;
+  });
+  if(!state.verses.some(v=>v.id===state.sel))state.sel=state.verses[0].id;
+  renderVerses();if(hard)restartPreview();
+  setMsg(state.verses.length+(state.verses.length===1?' verso':' versos')+(hard?' criados.':' (separados pelas linhas em branco).'));save();
+}
+$('#split').onclick=()=>syncFromRaw(true);
+let rawTimer=null;
+$('#raw').addEventListener('input',()=>{save();clearTimeout(rawTimer);rawTimer=setTimeout(()=>syncFromRaw(false),250);});
+$('#nlines').addEventListener('input',()=>syncFromRaw(false));
+$('#splitmode').addEventListener('change',()=>syncFromRaw(false));
+
+/* ---------- Fundo ---------- */
+$('#bgbtn').onclick=()=>$('#bgfile').click();
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
+  clearBg();const p=b.dataset.preset;state.bg={kind:'preset',preset:p,name:{brasas:'Brasas (animado, já incluso)',noite:'Noite estrelada (animado, já incluso)',preto:'Preto'}[p],url:null,el:null,dur:0};
+  $('#bgname').textContent='Fundo atual: '+state.bg.name;invalidate();
+});
+function clearBg(){clearBgCache();if(state.bg.url)URL.revokeObjectURL(state.bg.url);pvid.pause();pvid.removeAttribute('src');pvid.load();}
+$('#bgfile').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;clearBg();const url=URL.createObjectURL(f);
+  if(f.type.startsWith('video/')){
+    state.bg={kind:'video',name:f.name,url,el:null,dur:0};pvid.src=url;
+    pvid.onloadedmetadata=()=>{state.bg.dur=pvid.duration;$('#bgname').textContent='Fundo atual: '+f.name+' ('+pvid.duration.toFixed(1)+' s, repete em laço)';};
+    pvid.onerror=()=>{$('#bgname').textContent='Este navegador não conseguiu abrir o vídeo '+f.name+'. Tente um MP4 (H.264).';};
+    pvid.play().catch(()=>{});
+  }else{
+    const img=new Image();img.onload=()=>{state.bg={kind:'image',name:f.name,url,el:img,dur:0};$('#bgname').textContent='Fundo atual: '+f.name+' (imagem)';invalidate();};img.src=url;
+  }
+  invalidate();e.target.value='';
+};
+$('#dim').oninput=e=>{state.dim=+e.target.value;$('#dimv').textContent=state.dim+'%';invalidate();save();};
+
+/* ---------- Importar fonte ---------- */
+$('#fontbtn').onclick=()=>$('#fontfile').click();
+$('#fontfile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const name=f.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'Fonte importada';
+  try{const face=new FontFace(name,await f.arrayBuffer());await face.load();document.fonts.add(face);
+    if(!FONTS.includes(name))FONTS.unshift(name);state.styles[0].font=name;state.layoutVer++;buildStyles();setMsg('Fonte “'+name+'” importada e aplicada à Fonte 1. Escolha-a nas outras fontes se quiser.');
+  }catch(err){setMsg('Não consegui abrir essa fonte. Use um arquivo .ttf, .otf, .woff ou .woff2.',true);}
+  e.target.value='';invalidate();save();
+};
+
+/* ---------- Outros controles ---------- */
+function bindSel(id,get,set){const el=$(id);el.value=get();el.addEventListener('input',()=>{set(el.value);state.layoutVer++;invalidate();save();});}
+function initControls(){
+  fxOptions($('#animin'));fxOptions($('#animout'));
+  $('#animin').value=state.anim.in;$('#animout').value=state.anim.out;
+  $('#animin').onchange=e=>{state.anim.in=e.target.value;restartPreview();invalidate();save();};
+  $('#animout').onchange=e=>{state.anim.out=e.target.value;restartPreview();invalidate();save();};
+  [['#ind','inD',.2,6],['#hold','hold',.5,30],['#outd','outD',.2,6]].forEach(([id,k,a,b])=>{
+    $(id).value=state.anim[k];$(id).oninput=e=>{if(e.target.value==='')return;state.anim[k]=clamp(+e.target.value,a,b);invalidate();save();};$(id).onchange=restartPreview;});
+  bindSel('#linemode',()=>state.lineMode,v=>state.lineMode=v);
+  bindSel('#align',()=>state.layout.align,v=>state.layout.align=v);
+  bindSel('#valign',()=>state.layout.valign,v=>state.layout.valign=v);
+  bindSel('#gap',()=>state.layout.gap,v=>state.layout.gap=+v);
+  bindSel('#maxw',()=>state.layout.maxW,v=>state.layout.maxW=+v);
+  bindSel('#shadow',()=>state.layout.shadow,v=>state.layout.shadow=+v);
+  bindSel('#outline',()=>state.layout.outline,v=>state.layout.outline=+v);
+  bindSel('#outcolor',()=>state.layout.outColor,v=>state.layout.outColor=v);
+  bindSel('#res',()=>String(state.exp.res),v=>state.exp.res=+v);
+  bindSel('#fps',()=>String(state.exp.fps),v=>state.exp.fps=+v);
+  bindSel('#qual',()=>state.exp.q,v=>state.exp.q=v);
+  $('#dim').value=state.dim;$('#dimv').textContent=state.dim+'%';
+}
+
+/* ---------- Exportação ---------- */
+function setMsg(t,err){const m=$('#msg');m.textContent=t||'';m.className='msg'+(err?' err':'');}
+function setProg(f){const b=$('#bar');b.hidden=f==null;if(f!=null)b.firstElementChild.style.width=Math.round(f*100)+'%';}
+function seekTo(v,t){return new Promise(res=>{
+  if(Math.abs(v.currentTime-t)<.0005){res();return;}
+  let done=false;const fin=()=>{if(done)return;done=true;v.removeEventListener('seeked',fin);res();};
+  v.addEventListener('seeked',fin);v.currentTime=t;setTimeout(fin,2500);
+});}
+async function pickCodec(W,H,fps,forceSW){
+  const cands=[['avc1.64002A','avc','H.264'],['avc1.4D0028','avc','H.264'],['avc1.42E01F','avc','H.264'],['vp09.00.40.08','vp9','VP9']];
+  for(const [str,mux,name] of cands){
+    for(const hw of (forceSW?['no-preference']:['prefer-hardware','no-preference'])){
+      try{const r=await VideoEncoder.isConfigSupported({codec:str,width:W,height:H,bitrate:8e6,framerate:fps,hardwareAcceleration:hw});if(r.supported)return{str,mux,name,hw};}catch(e){}
+    }
+  }
+  return null;
+}
+/* Cache dos quadros do fundo em vídeo: o fundo é igual em todos os versos, então só o 1º verso precisa buscar cada quadro no vídeo. */
+const BG={key:'',frames:new Map(),bytes:0,cv:null};
+const BG_BUDGET=((navigator.deviceMemory||4)>=8?600:300)*1048576;
+function clearBgCache(){BG.frames.forEach(b=>{try{b.close();}catch(e){}});BG.frames.clear();BG.bytes=0;BG.key='';}
+async function getBgFrame(evid,i,t,W,H,fps,dur){
+  const key=[state.bg.url,W,H,fps,state.dim].join('|');
+  if(BG.key!==key){clearBgCache();BG.key=key;}
+  if(BG.frames.has(i))return BG.frames.get(i);
+  await seekTo(evid,Math.min(t%dur,dur-.001));
+  if(!BG.cv||BG.cv.width!==W||BG.cv.height!==H){BG.cv=document.createElement('canvas');BG.cv.width=W;BG.cv.height=H;}
+  const c=BG.cv.getContext('2d');c.setTransform(W/DW,0,0,W/DW,0,0);drawBg(c,t,evid);c.setTransform(1,0,0,1,0,0);
+  const sz=W*H*4;
+  if(BG.bytes+sz<=BG_BUDGET){try{const bm=await createImageBitmap(BG.cv);BG.frames.set(i,bm);BG.bytes+=sz;return bm;}catch(e){}}
+  return BG.cv;
+}
+async function makeExportVideo(){
+  if(state.bg.kind!=='video')return null;
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=state.bg.url;
+  await new Promise((ok,no)=>{v.onloadeddata=ok;v.onerror=()=>no(new Error('Não foi possível abrir o vídeo de fundo.'));});
+  return v;
+}
+async function renderVerse(v,onProg,evid,forceSW){
+  if(!('VideoEncoder' in window))throw new Error('Este navegador não consegue gerar MP4. Use o Chrome, Edge ou Safari atualizado, no computador.');
+  const R={1080:[1920,1080],720:[1280,720],480:[854,480]}[state.exp.res]||[1280,720];
+  const W=R[0],H=R[1],fps=state.exp.fps;
+  const codec=await pickCodec(W,H,fps,forceSW);if(!codec)throw new Error('Este navegador não tem codificador de vídeo disponível.');
+  await ensureFonts(v);
+  const tl=timeline(v), frames=Math.max(2,Math.round(tl.total*fps));
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
+  const target=new Mp4Muxer.ArrayBufferTarget();
+  const muxer=new Mp4Muxer.Muxer({target,video:{codec:codec.mux,width:W,height:H},fastStart:'in-memory'});
+  let encErr=null;
+  const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{encErr=e;}});
+  const bitrate=Math.round(({1080:1e7,720:5e6,480:2.5e6}[state.exp.res]||5e6)*({alta:1.6,media:1,baixa:.5}[state.exp.q]||1)*(fps===60?1.6:1));
+  enc.configure({codec:codec.str,width:W,height:H,bitrate,framerate:fps,latencyMode:'realtime',hardwareAcceleration:codec.hw});
+  const dur=evid?evid.duration:0;
+  for(let i=0;i<frames;i++){
+    if(state.cancel){try{enc.close();}catch(e){}throw new Error('cancelado');}
+    if(encErr)throw encErr;
+    const t=i/fps;
+    const bgImg=evid?await getBgFrame(evid,i,t,W,H,fps,dur):null;
+    drawFrame(ctx,W,t,v,evid,bgImg);
+    const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
+    enc.encode(fr,{keyFrame:i%(fps*2)===0});fr.close();
+    while(enc.encodeQueueSize>8)await sleep(4);
+    if(i%6===0){onProg(i/frames);await sleep(0);}
+  }
+  await enc.flush();muxer.finalize();
+  const blob=new Blob([target.buffer],{type:'video/mp4'});
+  return {blob,codec:codec.name};
+}
+async function ensureRendered(v,label,evid){
+  const key=keyFor(v);if(v.blob&&v.key===key)return;
+  v.err=null;
+  const prog=f=>{v.busyMsg='Gerando… '+Math.round(f*100)+'%';refreshStatus(v);setProg(f);};
+  try{
+    let r;
+    try{r=await renderVerse(v,prog,evid,false);}
+    catch(e){if(e.message==='cancelado')throw e;r=await renderVerse(v,prog,evid,true);}
+    v.blob=r.blob;v.key=key;v.codec=r.codec;
+  }finally{v.busyMsg=null;refreshStatus(v);}
+}
+async function saveFile(name,blob){
+  let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use('downloads');}catch(e){}
+  if(dl){try{await dl.save({filename:name,data:blob});return;}catch(e){if(e&&e.code==='declined')return;if(e&&e.code==='host_unavailable'){setMsg('Este aparelho não consegue salvar arquivos por aqui. Abra a página num navegador no computador.',true);return;}}}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+}
+function lock(on){state.busy=on;$('#genzip').disabled=on;$('#cancel').hidden=!on;document.querySelectorAll('[data-act=dl]').forEach(b=>b.disabled=on);if(!on)setProg(null);}
+async function exportOne(v){
+  if(state.busy)return;lock(true);state.cancel=false;setMsg('Gerando “'+fileNameFor(v)+'”…');let evid=null;
+  try{evid=await makeExportVideo();await ensureRendered(v,'',evid);setMsg('Pronto.');await saveFile(fileNameFor(v),v.blob);
+    if(v.codec==='VP9')setMsg('Este navegador não tem H.264; o vídeo saiu em VP9, que pode não abrir em alguns programas de projeção.',true);
+  }catch(e){if(e.message!=='cancelado'){v.err='Erro: '+e.message;setMsg(e.message,true);}else setMsg('Cancelado.');}
+  finally{if(evid){evid.removeAttribute('src');evid.load();}lock(false);refreshStatus(v);}
+}
+$('#genzip').onclick=async()=>{
+  if(state.busy)return;const list=state.verses.filter(v=>v.selected);
+  if(!list.length){setMsg('Marque pelo menos um verso.',true);return;}
+  if(typeof JSZip==='undefined'){setMsg('A biblioteca de ZIP não carregou. Verifique a internet e recarregue a página.',true);return;}
+  lock(true);state.cancel=false;let evid=null,vp9=false;
+  try{
+    evid=await makeExportVideo();
+    for(let i=0;i<list.length;i++){
+      const v=list[i];setMsg('Verso '+(state.verses.indexOf(v)+1)+' ('+(i+1)+' de '+list.length+')…');
+      await ensureRendered(v,'',evid);if(v.codec==='VP9')vp9=true;
+    }
+    setMsg('Montando o ZIP…');const zip=new JSZip();
+    list.forEach(v=>zip.file(fileNameFor(v),v.blob));
+    const zb=await zip.generateAsync({type:'blob',compression:'STORE'});
+    await saveFile('versos-louvor.zip',zb);
+    setMsg(vp9?'ZIP pronto, mas este navegador usou VP9 em vez de H.264. Alguns programas de projeção podem não abrir.':'ZIP pronto com '+list.length+' vídeos.',vp9);
+  }catch(e){if(e.message==='cancelado')setMsg('Cancelado.');else setMsg(e.message,true);}
+  finally{if(evid){evid.removeAttribute('src');evid.load();}lock(false);}
+};
+$('#cancel').onclick=()=>{state.cancel=true;};
+
+/* ---------- Início ---------- */
+const restored=load();
+initControls();buildStyles();
+if(!state.verses.length){
+  $('#raw').value=$('#raw').value||'Deveria saber\no valor de ser amado\n\nEle me chamou pelo nome\ne me fez Seu filho';
+  state.verses=$('#raw').value.split(/\n\s*\n+/).map(newVerse);
+}
+{const bl=blocksFromRaw();state.verses.forEach((v,i)=>{if(bl[i]!==undefined)v.src=bl[i];});}
+state.sel=state.verses[0].id;
+renderVerses();
+ensureFonts(curVerse());
+document.fonts.addEventListener('loadingdone',()=>{state.layoutVer++;});
+requestAnimationFrame(tick);
+window.__app={state,renderVerse,drawFrame,timeline,makeExportVideo};
+})();
+</script>
+
+</body></html>
